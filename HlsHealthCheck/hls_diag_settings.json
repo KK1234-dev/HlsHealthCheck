@@ -1,0 +1,11 @@
+{
+  //TTFB（ms）
+  "TtfbWarnMs": 800,
+  "TtfbNgMs": 1500,
+  // スループット（Mbps）
+  "ThruOkMbps": 8.0,
+  "ThruWarnMbps": 3.0,
+  // 遅延（秒）
+  "LatencyOkSec": 12.0,
+  "LatencyWarnSec": 20.0
+}

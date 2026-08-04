@@ -1,26 +1,61 @@
-name: Build
+name: Build and test
 
 on:
   push:
-    branches: [ "main" ]
+    branches: ["main"]
   pull_request:
-    branches: [ "main" ]
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_CLI_TELEMETRY_OPTOUT: "1"
+  DOTNET_NOLOGO: "1"
 
 jobs:
   build:
     runs-on: windows-latest
+    timeout-minutes: 20
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup .NET
+      - name: Setup .NET 8
         uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: "8.0.x"
 
       - name: Restore
         run: dotnet restore
 
-      - name: Build
-        run: dotnet build --configuration Release --no-restore
+      - name: Build Release
+        run: dotnet build --configuration Release --no-restore -p:ContinuousIntegrationBuild=true
+
+      - name: Run regression tests
+        run: dotnet run --project HlsHealthCheck.Tests/HlsHealthCheck.Tests.csproj --configuration Release --no-build
+
+      - name: Publish win-x64 self-contained package
+        shell: pwsh
+        run: |
+          $packageDir = "artifacts/HlsHealthCheck-win-x64"
+          dotnet publish HlsHealthCheck/HlsHealthCheck.csproj `
+            --configuration Release `
+            --runtime win-x64 `
+            --self-contained true `
+            -p:PublishSingleFile=true `
+            -p:IncludeNativeLibrariesForSelfExtract=true `
+            -p:ContinuousIntegrationBuild=true `
+            --output $packageDir
+          Get-ChildItem $packageDir -Filter *.pdb -Recurse | Remove-Item -Force
+          Copy-Item LICENSE.md, NOTICE.md -Destination $packageDir
+          Compress-Archive -Path $packageDir -DestinationPath "artifacts/HlsHealthCheck-win-x64.zip"
+
+      - name: Upload Windows package
+        uses: actions/upload-artifact@v4
+        with:
+          name: HlsHealthCheck-win-x64
+          path: artifacts/HlsHealthCheck-win-x64.zip
+          if-no-files-found: error
+          retention-days: 30

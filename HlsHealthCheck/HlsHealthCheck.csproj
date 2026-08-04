@@ -5,6 +5,16 @@
     <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
+    <Deterministic>true</Deterministic>
+    <Authors>Keisuke Katahira</Authors>
+    <Copyright>Copyright (c) 2025 Keisuke Katahira</Copyright>
+    <RepositoryUrl>https://github.com/KK1234-dev/HlsHealthCheck</RepositoryUrl>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(Configuration)' == 'Release'">
+    <DebugType>none</DebugType>
+    <DebugSymbols>false</DebugSymbols>
   </PropertyGroup>
 
   <ItemGroup>
@@ -14,5 +24,6 @@
     <Compile Update="MainForm.cs"><SubType>Form</SubType></Compile>
     <Compile Update="MainForm.Designer.cs"><DependentUpon>MainForm.cs</DependentUpon></Compile>
     <EmbeddedResource Update="MainForm.resx"><DependentUpon>MainForm.cs</DependentUpon></EmbeddedResource>
+    <InternalsVisibleTo Include="HlsHealthCheck.Tests" />
   </ItemGroup>
 </Project>

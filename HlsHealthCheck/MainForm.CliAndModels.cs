@@ -64,7 +64,7 @@ namespace HlsHealthCheck
         {
             if (string.IsNullOrWhiteSpace(opt.Url))
             {
-                Console.WriteLine("{\\\"error\\\":\\\"--url is required\\\"}");
+                Console.WriteLine(SerializeCliError("--url is required"));
                 return 3;
             }
             LoadThresholds();
@@ -103,12 +103,10 @@ namespace HlsHealthCheck
                               || opt.Url.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase)
                               || baseProbe.BodyStartsWithExtm3u;
 
-            string? masterBody = null;
             string? variantBody = null;
 
             if (isM3u8)
             {
-                (masterBody, _) = await GetStringAsync(http, opt.Url, token);
                 var vInfo = await ResolveVariantAsync(http, opt.Url, token);
                 variantUrl = vInfo.VariantUrl ?? opt.Url;
 
@@ -164,6 +162,20 @@ namespace HlsHealthCheck
             if (ready.StartsWith("NG", StringComparison.OrdinalIgnoreCase)) return 2;
             if (ready.StartsWith("WARN", StringComparison.OrdinalIgnoreCase)) return 1;
             return 0;
+        }
+
+        internal static string SerializeCliError(string message, string? type = null)
+        {
+            var payload = new Dictionary<string, string>
+            {
+                ["error"] = message ?? string.Empty
+            };
+            if (!string.IsNullOrWhiteSpace(type))
+            {
+                payload["type"] = type;
+            }
+
+            return JsonSerializer.Serialize(payload);
         }
 
         //データ型（DTO）

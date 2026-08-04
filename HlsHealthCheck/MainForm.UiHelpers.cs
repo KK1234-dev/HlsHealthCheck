@@ -213,7 +213,7 @@ namespace HlsHealthCheck
         }
 
         //ABRラダー 
-        private async Task FillVariantsGridAsync(string masterOrVariantBody, string baseUrl)
+        private void FillVariantsGrid(string masterOrVariantBody)
         {
             if (gridVariants == null) return;
             var rows = (BindingList<VariantRow>)gridVariants.DataSource!;
@@ -261,7 +261,7 @@ namespace HlsHealthCheck
         }
 
         //セグメントの連続性 
-        private async Task FillContinuityGridAsync(string variantBody, double targetDur)
+        private void FillContinuityGrid(string variantBody, double targetDur)
         {
             if (gridContinuity == null) return;
             var rows = (BindingList<ContinuityRow>)gridContinuity.DataSource!;

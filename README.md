@@ -1,118 +1,129 @@
- # HLS 診断ツール（WinForms / .NET 8）
- HLS (M3U8) の簡易ヘルスチェックツール。
- **停止判定 / TTFB / スループット / CORS / Range / ABRラダー / セグメント連続性 / PDT遅延**を1画面で確認できます。
+# HLS Health Check
 
- 放送/配信現場の一次切り分けを想定したHLSヘルスチェック。GUIで即時確認／CLIで監視自動化。
- TTFB/スループット/停止判定/CORS/Range/推定遅延を1本で評価し、HTMLレポートと履歴JSONで共有・再現を支援。
-  
- <p align="center">
-  <img src="hlsdiag-01-overview.png" width="980" alt="HLS診断ツール：概要タブ（総合判定/遅延/速度/CORS/Range）">
+[![Build and tests](https://github.com/KK1234-dev/HlsHealthCheck/actions/workflows/build.yml/badge.svg)](https://github.com/KK1234-dev/HlsHealthCheck/actions/workflows/build.yml)
+
+HLS（M3U8）配信の状態を、Windows GUIとCLIの両方から確認する診断ツールです。放送・配信運用における一次切り分けを想定し、停止判定、応答性能、配信設定、ABR構成、セグメント連続性、推定遅延を一つの画面に集約します。
+
+<p align="center">
+  <img src="hlsdiag-01-overview.png" width="980" alt="HLS Health Checkの概要画面。総合判定、停止検知、速度、CORS、Range、推定遅延を表示">
 </p>
 
 <details>
-<summary>画面詳細（ABRラダー / セグメント連続性 / HTTPヘッダー / 履歴）</summary>
+<summary>画面詳細（ABRラダー／セグメント連続性／HTTPヘッダー／履歴）</summary>
 
-<img src="hlsdiag-02-abr.png" width="980" alt="ABRラダー（Bandwidth/Resolution/CODECS）">
-<img src="hlsdiag-03-continuity.png" width="980" alt="セグメント連続性（直近N本/LL-HLS PART）">
-<img src="hlsdiag-04-headers.png" width="980" alt="HTTPヘッダー（プリフライト/GET）">
-<img src="hlsdiag-05-history.png" width="980" alt="履歴（TTFB/Throughput/停止/Range）">
+<img src="hlsdiag-02-abr.png" width="980" alt="ABRラダー画面。Bandwidth、Resolution、CODECSを一覧表示">
+<img src="hlsdiag-03-continuity.png" width="980" alt="セグメント連続性画面。直近セグメントの長さとフラグを一覧表示">
+<img src="hlsdiag-04-headers.png" width="980" alt="HTTPヘッダー画面。任意ヘッダー、速度計測条件、レスポンスヘッダーを表示">
+<img src="hlsdiag-05-history.png" width="980" alt="履歴画面。診断ごとの判定、遅延、TTFB、スループットを一覧表示">
+
 </details>
 
- 
- 
- 
-## 主要機能
-- **停止判定**：TargetDuration相当の時間（PART有効時は目安 Td/2・最短2秒）だけ待機し、最新セグメント（LL-HLS時はPARTも含む）の更新有無を確認（VODは自動スキップ）
-- **速度**：TTFB（先頭1バイト到達）＋ 1MB Range の実測Throughputで複合判定
-- **CORS / Range**：`Access-Control-Allow-Origin` と 206/200/416 応答を確認。**プリフライト（OPTIONS）**もUIから実行
-- **Rangeフォールバック**：`Accept-Ranges: bytes` / `Content-Range` を補助的に見て、200/416応答でも WARN/NG を出し分け
-- **ABRラダー**：`#EXT-X-STREAM-INF` から Bandwidth / Resolution / CODECS / Audio / Subs を一覧化
-- **セグメント連続性**：末尾N件のセグメント長・DISCONT・PARTを表示、TargetDuration逸脱を注記
-- **遅延（推定）**：`#EXT-X-PROGRAM-DATE-TIME` と現在時刻の差でライブ遅延を概算
-- **任意ヘッダー**：`Authorization` / `Referer` / `Cookie` を全HTTPに付与（トークン/リファラ必須配信で有効）
-- **レポート保存**：**全タブ**（概要・バリアント・セグメント連続性・HTTPヘッダー・詳細ログ）を1つの**HTML**に出力（Shift+保存で自動オープン）
+## できること
 
- 
- ## 動作環境
- **Windows 10/11**
- **Visual Studio 2022**（.NET Desktop workload）または **.NET SDK 8.0**
- 
- > VS2019は非対応。.NET 8 の WinForms を使用しています。
- 
- ## ダウンロード
-- **Windows (self-contained / single-file)**  
-  ランタイム不要。ZIP(HlsHealthCheck-v1.0.0-win-x64.zip)を展開して `HlsHealthCheck.exe` を実行
-  
- ## ビルド手順
- ### Visual Studio 2022
- 1. このリポジトリをクローン
- 2. ソリューションを開き、構成 **Debug / Any CPU** で **F5**（または Ctrl+F5）
+- ライブプレイリストの末尾セグメントを再取得し、更新停止を検知
+- LL-HLSの `#EXT-X-PART` を含めた更新確認
+- VOD（`#EXT-X-ENDLIST` または `PLAYLIST-TYPE:VOD`）の停止判定を自動スキップ
+- 先頭1バイト到達までのTTFBと、複数回のRange取得によるスループット中央値を計測
+- `Access-Control-Allow-Origin` とOPTIONSプリフライトを確認
+- HTTP 206／200／416と `Accept-Ranges`／`Content-Range` を組み合わせてRange対応を判定
+- `#EXT-X-STREAM-INF` からABRラダーを抽出し、Bandwidth、Resolution、CODECS、Audio、Subtitlesを表示
+- `#EXTINF`、`#EXT-X-DISCONTINUITY`、`#EXT-X-PART` を解析し、直近セグメントの連続性を表示
+- `#EXT-X-PROGRAM-DATE-TIME` からライブ遅延を推定
+- Authorization、Referer、Cookie、User-Agentを診断リクエストへ付与
+- 診断結果をHTMLレポート、実行履歴をJSONとして保存
+- CLIの1行JSONと終了コードにより、スクリプトや監視処理へ組み込み
 
+## 技術的なポイント
 
-## CLIモード（監視 / バッチでの自動判定向け）
+- `HttpCompletionOption.ResponseHeadersRead` とストリームの先頭読み込みにより、レスポンス全体の受信時間とTTFBを分離
+- マスタープレイリストでは最大Bandwidthのバリアントを選択し、クエリ付き・拡張子なしのURIにも対応
+- メディアセグメントは拡張子に依存せず `#EXTINF` とURI行の関係から抽出
+- スループットは指定回数の計測値から中央値を採用し、一時的な揺らぎの影響を抑制
+- GUI処理はキャンセル可能な非同期HTTP処理として実装
+- 判定しきい値を外部JSONで調整でき、配信環境ごとの運用基準に対応
 
-GUIの代わりに **コマンドライン** で実行できます。CI/CD・常駐監視・バッチ実行にそのまま使えます。
+## 動作環境
 
-### 使い方
+- Windows 10／11
+- Visual Studio 2022（.NET Desktop Development）または .NET SDK 8.0
 
+.NET 8のWindows Formsを使用しているため、Visual Studio 2019には対応していません。
 
+## Windowsパッケージ
+
+GitHub Actionsは、mainへのpushとPull Requestごとに最新ソースをReleaseビルドし、`HlsHealthCheck-win-x64` Artifactを生成します。Artifact内のZIPを展開して `HlsHealthCheck.exe` を実行してください。自己完結型のため、.NETランタイムを別途導入する必要はありません。
+
+パッケージは同じワークフロー内で回帰テストに合格したソースから生成され、PDBを含みません。
+
+## ソースからのビルド
+
+```powershell
+git clone https://github.com/KK1234-dev/HlsHealthCheck.git
+cd HlsHealthCheck
+dotnet restore
+dotnet build --configuration Release --no-restore
+```
+
+Visual Studio 2022では `HlsHealthCheck.sln` を開き、`HlsHealthCheck` をスタートアッププロジェクトに指定して実行できます。
+
+## GUIの使い方
+
+1. 診断対象のM3U8 URLを入力します。
+2. 必要に応じてHTTPヘッダータブでUser-Agentや認証ヘッダー、計測サイズ、試行回数を設定します。
+3. 「診断」を選択します。
+4. 概要、ABRラダー、セグメント連続性、HTTPヘッダー、履歴の各タブで結果を確認します。
+5. 「レポート保存」でHTMLを保存できます。Shiftキーを押しながら保存すると、保存後にブラウザーで開きます。
+
+## CLIモード
+
+### 実行形式
+
+```text
 HlsHealthCheck.exe --cli --url=<m3u8 URL> [--ua=<UA>]
-                   [--auth="Bearer xxx"] [--referer=<url>|--ref=<url>] [--cookie="k=v; ..."]
-                   [--bytes=1048576] [-n=3] [--parts]
+                   [--auth="Bearer xxx"] [--referer=<URL>|--ref=<URL>]
+                   [--cookie="k=v; ..."] [--bytes=1048576]
+                   [-n=3] [--parts]
+```
 
+### オプション
 
-**主なオプション**
+| オプション | 内容 |
+| --- | --- |
+| `--url` / `-u` | 診断対象のM3U8 URL（必須） |
+| `--ua` | User-Agent。既定値は `StreamingDiag/1.0` |
+| `--auth` | Authorizationヘッダーの値 |
+| `--referer` / `--ref` | Refererヘッダーの値 |
+| `--cookie` | Cookieヘッダーの値 |
+| `--bytes` / `--rangebytes` | スループット計測の取得サイズ。既定1 MiB、最小64 KiB |
+| `-n` / `--attempts` | スループットの試行回数。1～10、既定3 |
+| `--parts` | LL-HLSのPARTを停止判定に含める |
 
- `--url` / `-u`：診断対象の m3u8（必須）
- `--ua`：User-Agent 文字列（既定: `StreamingDiag/1.0`）
- `--auth`：`Authorization` ヘッダの生値（例: `Bearer ...`）
- `--referer` / `--ref`：`Referer` ヘッダ
- `--cookie`：`Cookie` ヘッダ
- `--bytes` / `--rangebytes`：スループット計測で取得する Range サイズ（既定 1MB、最小 64KB）
- `-n` / `--attempts`：スループットの試行回数（1〜10、既定 3）
- `--parts`：LL-HLS の `#EXT-X-PART` も監視に含めて停止判定
+### 実行例
+
+```powershell
+HlsHealthCheck.exe --cli --url=https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/bipbop_4x3_variant.m3u8 --bytes=1048576 -n=3 --parts
+```
+
+標準出力には、1回の実行につき1行のJSONを出力します。
+
+```json
+{"url":"https://example.test/live/master.m3u8","status":200,"contentType":"application/vnd.apple.mpegurl","ttfb_ms":183,"throughput_mbps_median":12.7,"throughput_samples_mbps":[12.1,12.7,13.0],"range_bytes":1048576,"attempts":3,"stop":"OK（更新確認：SEG更新／Td=6s）","range":"OK（206応答）","cors":"OK（ACAO=*）","latency_sec":8.4,"ready":"OK（READY）"}
+```
 
 ### 終了コード
 
- `0`：**OK（READY）**
- `1`：**WARN（CHECK）**
- `2`：**NG（NOT READY）**
- `3`：**エラー**（引数不備や例外時）
+| コード | 意味 |
+| --- | --- |
+| `0` | OK（READY） |
+| `1` | WARN（CHECK） |
+| `2` | NG（NOT READY） |
+| `3` | 引数不備または実行エラー |
 
-### 出力（標準出力の JSON）
+## しきい値設定
 
-1回の実行につき **1行のJSON** を出力します。監視や集計にそのまま利用できます。
+実行ファイルと同じフォルダーの `hls_diag_settings.json` で、TTFB、スループット、遅延の判定しきい値を上書きできます。ファイルがない場合は内蔵値を使用します。
 
-json
-{"url":"https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/bipbop_4x3_variant.m3u8",
- "status":200,
- "contentType":"application/vnd.apple.mpegurl",
- "ttfb_ms":183,
- "throughput_mbps_median":12.7,
- "throughput_samples_mbps":[12.1,12.7,12.6],
- "range_bytes":1048576,
- "attempts":3,
- "stop":"OK（更新確認：SEG更新／Td=6s）",
- "range":"OK（206応答）",
- "cors":"OK（ACAO=＊）",
- "latency_sec":8.4,
- "ready":"OK（READY）"}
-
-
-> 例：  
-> `HlsHealthCheck.exe --cli --url=https://devstreaming-cdn.apple.com/videos/streaming/examples/bipbop_4x3/bipbop_4x3_variant.m3u8 --bytes=1048576 -n=3 --parts`
-
-
-## しきい値の外部設定（任意）
-
-`HlsHealthCheck.exe` と **同じフォルダ** に `hls_diag_settings.json` がある場合、TTFB/スループット/遅延の判定しきい値を外部から上書きできます（無い場合は既定値を使用）。
-
-**既定値（内蔵）**：  
-`TtfbWarnMs=1000, TtfbNgMs=2000, ThruOkMbps=5.0, ThruWarnMbps=2.0, LatencyOkSec=15, LatencyWarnSec=25`
-
-**JSON 例**
-
-json
+```jsonc
 {
   "TtfbWarnMs": 800,
   "TtfbNgMs": 1500,
@@ -121,16 +132,24 @@ json
   "LatencyOkSec": 12.0,
   "LatencyWarnSec": 20.0
 }
+```
 
+キー名の大文字小文字は区別せず、コメントと末尾カンマを許容します。
 
-**項目の意味**
+## 品質確認
 
- `TtfbWarnMs` / `TtfbNgMs` … TTFB の WARN/NG 閾値（ミリ秒）
- `ThruOkMbps` / `ThruWarnMbps` … スループットの OK/WARN 閾値（Mbps）
- `LatencyOkSec` / `LatencyWarnSec` … `PROGRAM-DATE-TIME` を用いた遅延の OK/WARN 閾値（秒）
+外部テストフレームワークに依存しない回帰テストを `HlsHealthCheck.Tests` に収録しています。CLI引数、エラーJSON、バリアント選択、拡張子なしセグメント、LL-HLS PART、中央値計算、相対URL解決を検証します。
 
-※ キー名の大文字小文字は無視され、コメント/末尾カンマも許容されます。
+```powershell
+dotnet run --project HlsHealthCheck.Tests/HlsHealthCheck.Tests.csproj --configuration Release
+```
+
+GitHub ActionsではWindows環境で.NET 8のReleaseビルドと回帰テストを実行します。
 
 ## ライセンス
-MIT © 2025 Keisuke Katahira
 
+HlsHealthCheckのオリジナルソースコードは[MIT License](LICENSE.md)です。
+
+Copyright (c) 2025 Keisuke Katahira
+
+自己完結型配布物に含まれる第三者コンポーネントについては、[NOTICE.md](NOTICE.md)を参照してください。

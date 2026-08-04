@@ -5,6 +5,8 @@ VisualStudioVersion = 17.11.35327.3
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HlsHealthCheck", "HlsHealthCheck\HlsHealthCheck.csproj", "{20A3BB63-3E01-430B-8D20-DDB84D6C3DE9}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "HlsHealthCheck.Tests", "HlsHealthCheck.Tests\HlsHealthCheck.Tests.csproj", "{F8B47828-73DD-4A07-8DC2-1041395C3832}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -15,6 +17,10 @@ Global
 		{20A3BB63-3E01-430B-8D20-DDB84D6C3DE9}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{20A3BB63-3E01-430B-8D20-DDB84D6C3DE9}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{20A3BB63-3E01-430B-8D20-DDB84D6C3DE9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F8B47828-73DD-4A07-8DC2-1041395C3832}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F8B47828-73DD-4A07-8DC2-1041395C3832}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F8B47828-73DD-4A07-8DC2-1041395C3832}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F8B47828-73DD-4A07-8DC2-1041395C3832}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE

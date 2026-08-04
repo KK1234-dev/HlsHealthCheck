@@ -2,66 +2,69 @@ namespace HlsHealthCheck
 {
     internal static class Program
     {
-        //ÉAÉvÉäÉPÅ[ÉVÉáÉìÇÃÉGÉìÉgÉäÉ|ÉCÉìÉg
+        // „Ç¢„Éó„É™„Ç±„Éº„Ç∑„Éß„É≥„ÅÆ„Ç®„É≥„Éà„É™„Éù„Ç§„É≥„Éà
         [STAThread]
-        static void Main(string[] args)
+        private static void Main(string[] args)
         {
-            // CLI ÉÇÅ[ÉhÅi--cli éwíËéûÅj
-            if (args != null && args.Length > 0 && ArgsHas(args, "--cli"))
+            // CLI „É¢„Éº„ÉâÔºà--cli ÊåáÂÆöÊôÇÔºâ
+            if (args.Length > 0 && ArgsHas(args, "--cli"))
             {
                 EnsureConsole();
-                var opt = HlsHealthCheck.MainForm.CliOptions.FromArgs(args);
+                var options = MainForm.CliOptions.FromArgs(args);
                 try
                 {
-                    var exit = HlsHealthCheck.MainForm.RunCliAsync(opt, System.Threading.CancellationToken.None).GetAwaiter().GetResult();
-                    Environment.Exit(exit);
+                    var exitCode = MainForm.RunCliAsync(options, CancellationToken.None)
+                        .GetAwaiter()
+                        .GetResult();
+                    Environment.Exit(exitCode);
                     return;
                 }
                 catch (Exception ex)
                 {
-                    // ÉtÉHÅ[ÉãÉoÉbÉNÅFÉGÉâÅ[ì‡óeÇ JSON Ç≈èoóÕÇµÅAèIóπÉRÅ[Éh 3 Ç≈èIóπ
+                    // „Éï„Ç©„Éº„É´„Éê„ÉÉ„ÇØÔºö„Ç®„É©„ÉºÂÜÖÂÆπ„Çí JSON „ÅßÂá∫Âäõ„Åó„ÄÅÁµÇ‰∫Ü„Ç≥„Éº„Éâ 3 „ÅßÁµÇ‰∫Ü
                     try
                     {
-                        Console.WriteLine("{\"error\":\"" + Escape(ex.Message) + "\",\"type\":\"" + ex.GetType().Name + "\"}");
+                        Console.WriteLine(MainForm.SerializeCliError(ex.Message, ex.GetType().Name));
                     }
-                    catch { }
+                    catch
+                    {
+                    }
+
                     Environment.Exit(3);
                     return;
                 }
             }
-            // WinForms UI
+
             ApplicationConfiguration.Initialize();
             Application.Run(new MainForm());
         }
 
-        private static bool ArgsHas(string[] args, string key)
+        private static bool ArgsHas(IEnumerable<string> args, string key)
         {
-            foreach (var a in args)
-            {
-                if (string.Equals(a, key, StringComparison.OrdinalIgnoreCase)) return true;
-            }
-            return false;
+            return args.Any(arg => string.Equals(arg, key, StringComparison.OrdinalIgnoreCase));
         }
 
-        // ÉRÉìÉ\Å[ÉãÅFêeÉvÉçÉZÉXÇ…ÉAÉ^ÉbÉ`Åié∏îséûÇÕêVãKäÑÇËìñÇƒÇÇ∑ÇÈÅj
+        // „Ç≥„É≥„ÇΩ„Éº„É´ÔºöË¶™„Éó„É≠„Çª„Çπ„Å´„Ç¢„Çø„ÉÉ„ÉÅÔºàÂ§±ÊïóÊôÇ„ÅØÊñ∞Ë¶èÂâ≤„ÇäÂΩì„Å¶„Çí„Åô„ÇãÔºâ
         [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool AttachConsole(int dwProcessId);
+
         [System.Runtime.InteropServices.DllImport("kernel32.dll", SetLastError = true)]
         private static extern bool AllocConsole();
-        private const int ATTACH_PARENT_PROCESS = -1;
+
+        private const int AttachParentProcess = -1;
 
         private static void EnsureConsole()
         {
             try
             {
-                if (!AttachConsole(ATTACH_PARENT_PROCESS))
+                if (!AttachConsole(AttachParentProcess))
                 {
                     AllocConsole();
                 }
             }
-            catch { }
+            catch
+            {
+            }
         }
-
-        private static string Escape(string s) => (s ?? string.Empty).Replace("\\", "\\\\").Replace("\"", "\\\"");
     }
 }

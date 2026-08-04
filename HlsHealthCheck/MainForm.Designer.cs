@@ -590,24 +590,26 @@
             gridHistory.Name = "gridHistory";
             gridHistory.ReadOnly = true;
             gridHistory.RowHeadersVisible = false;
-            gridHistory.Size = new Size(884, 269);
+            gridHistory.Size = new Size(920, 312);
             gridHistory.TabIndex = 0;
             // 
             // btnRerun
             // 
-            btnRerun.Location = new Point(8, 88);
+            btnRerun.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            btnRerun.Location = new Point(8, 326);
             btnRerun.Margin = new Padding(2);
             btnRerun.Name = "btnRerun";
-            btnRerun.Size = new Size(70, 18);
+            btnRerun.Size = new Size(70, 23);
             btnRerun.TabIndex = 1;
             btnRerun.Text = "再実行";
             // 
             // btnExport
             // 
-            btnExport.Location = new Point(83, 88);
+            btnExport.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            btnExport.Location = new Point(83, 326);
             btnExport.Margin = new Padding(2);
             btnExport.Name = "btnExport";
-            btnExport.Size = new Size(70, 18);
+            btnExport.Size = new Size(86, 23);
             btnExport.TabIndex = 2;
             btnExport.Text = "エクスポート";
             // 

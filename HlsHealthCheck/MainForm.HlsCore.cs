@@ -90,30 +90,45 @@ namespace HlsHealthCheck
             var (body, _) = await GetStringAsync(http, m3u8Url, token);
             if (string.IsNullOrEmpty(body)) return (m3u8Url, 6.0);
 
-            var lines = body.Replace("\r", "").Split('\n');
-            string? bestVariant = null; long bestBw = -1;
-
-            for (int i = 0; i < lines.Length; i++)
-            {
-                var l = lines[i].Trim();
-                if (l.StartsWith("#EXT-X-STREAM-INF", StringComparison.OrdinalIgnoreCase))
-                {
-                    long bw = ParseBandwidth(l);
-                    if (i + 1 < lines.Length)
-                    {
-                        var next = lines[i + 1].Trim();
-                        if (!next.StartsWith("#") && next.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase))
-                        {
-                            if (bw > bestBw) { bestBw = bw; bestVariant = CombineUrl(m3u8Url, next); }
-                        }
-                    }
-                }
-            }
-
-            var variantUrl = bestVariant ?? m3u8Url;
+            var bestVariant = FindHighestBandwidthVariantUri(body);
+            var variantUrl = string.IsNullOrEmpty(bestVariant)
+                ? m3u8Url
+                : CombineUrl(m3u8Url, bestVariant);
             var (vBody, _) = await GetStringAsync(http, variantUrl, token);
             var td = ParseTargetDuration(vBody);
             return (variantUrl, td > 0 ? td : 6.0);
+        }
+
+        internal static string? FindHighestBandwidthVariantUri(string? body)
+        {
+            if (string.IsNullOrWhiteSpace(body)) return null;
+
+            var lines = body.Replace("\r", "").Split('\n');
+            string? bestVariant = null;
+            long bestBandwidth = -1;
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                var line = lines[i].Trim();
+                if (!line.StartsWith("#EXT-X-STREAM-INF", StringComparison.OrdinalIgnoreCase)) continue;
+
+                var bandwidth = ParseBandwidth(line);
+                for (int j = i + 1; j < lines.Length; j++)
+                {
+                    var candidate = lines[j].Trim();
+                    if (candidate.Length == 0) continue;
+                    if (candidate.StartsWith("#")) break;
+
+                    if (bandwidth > bestBandwidth)
+                    {
+                        bestBandwidth = bandwidth;
+                        bestVariant = candidate;
+                    }
+                    break;
+                }
+            }
+
+            return bestVariant;
         }
 
         private static long ParseBandwidth(string streamInfLine)
@@ -163,7 +178,7 @@ namespace HlsHealthCheck
         }
 
         //末尾マーカー（PART優先 or セグメント）
-        private static string GetLastMarker(string? m3u8Body, bool includeParts)
+        internal static string GetLastMarker(string? m3u8Body, bool includeParts)
         {
             if (string.IsNullOrEmpty(m3u8Body)) return "";
             var lines = m3u8Body.Replace("\r", "").Split('\n');
@@ -177,29 +192,40 @@ namespace HlsHealthCheck
                     var uri = ExtractAttr(l, "URI");
                     if (!string.IsNullOrEmpty(uri)) lastPart = "PART:" + uri;
                 }
-                if (l.Length > 0 && !l.StartsWith("#") &&
-                    (l.Contains(".ts", StringComparison.OrdinalIgnoreCase) ||
-                     l.Contains(".m4s", StringComparison.OrdinalIgnoreCase) ||
-                     l.Contains(".mp4", StringComparison.OrdinalIgnoreCase)))
+                if (l.StartsWith("#EXTINF:", StringComparison.OrdinalIgnoreCase))
                 {
-                    lastSeg = "SEG:" + l;
+                    var segment = FindUriAfter(lines, i);
+                    if (!string.IsNullOrEmpty(segment)) lastSeg = "SEG:" + segment;
                 }
             }
             return includeParts && !string.IsNullOrEmpty(lastPart) ? lastPart : lastSeg;
         }
 
-        private static string GetLastSegment(string? m3u8Body)
+        internal static string GetLastSegment(string? m3u8Body)
         {
             if (string.IsNullOrEmpty(m3u8Body)) return "";
             var lines = m3u8Body.Replace("\r", "").Split('\n');
-            for (int i = lines.Length - 1; i >= 0; i--)
+            string lastSegment = "";
+            for (int i = 0; i < lines.Length; i++)
             {
                 var l = lines[i].Trim();
-                if (l.Length == 0 || l.StartsWith("#")) continue;
-                if (l.Contains(".ts", StringComparison.OrdinalIgnoreCase)
-                    || l.Contains(".m4s", StringComparison.OrdinalIgnoreCase)
-                    || l.Contains(".mp4", StringComparison.OrdinalIgnoreCase))
-                    return l;
+                if (!l.StartsWith("#EXTINF:", StringComparison.OrdinalIgnoreCase)) continue;
+
+                var segment = FindUriAfter(lines, i);
+                if (!string.IsNullOrEmpty(segment)) lastSegment = segment;
+            }
+            return lastSegment;
+        }
+
+        private static string FindUriAfter(string[] lines, int tagIndex)
+        {
+            for (int i = tagIndex + 1; i < lines.Length; i++)
+            {
+                var candidate = lines[i].Trim();
+                if (candidate.Length == 0) continue;
+                if (candidate.StartsWith("#EXTINF:", StringComparison.OrdinalIgnoreCase)) return "";
+                if (candidate.StartsWith("#")) continue;
+                return candidate;
             }
             return "";
         }
@@ -279,9 +305,19 @@ namespace HlsHealthCheck
                 lastBytes = r.Bytes;
                 lastMs = r.Ms;
             }
-            samples.Sort();
-            double median = samples.Count == 0 ? 0.0 : samples[samples.Count / 2];
+            double median = ComputeMedian(samples);
             return (median, lastBytes, lastMs, samples);
+        }
+
+        internal static double ComputeMedian(IEnumerable<double> values)
+        {
+            var sorted = values.OrderBy(value => value).ToArray();
+            if (sorted.Length == 0) return 0.0;
+
+            var middle = sorted.Length / 2;
+            return sorted.Length % 2 == 0
+                ? (sorted[middle - 1] + sorted[middle]) / 2.0
+                : sorted[middle];
         }
 
         private static async Task<(string? Body, int Status)> GetStringAsync(HttpClient http, string url, CancellationToken token)
@@ -293,7 +329,7 @@ namespace HlsHealthCheck
             return (s, (int)resp.StatusCode);
         }
 
-        private static string CombineUrl(string baseUrl, string relative)
+        internal static string CombineUrl(string baseUrl, string relative)
         {
             try { return new Uri(new Uri(baseUrl), relative).ToString(); }
             catch { return relative; }

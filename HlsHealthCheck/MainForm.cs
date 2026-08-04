@@ -224,10 +224,10 @@ namespace HlsHealthCheck
                     (variantBody, _) = await GetStringAsync(http, variantUrl, token);
 
                     //ABRラダー
-                    await FillVariantsGridAsync(masterBody ?? variantBody ?? "", url);
+                    FillVariantsGrid(masterBody ?? variantBody ?? "");
 
                     //連続性
-                    await FillContinuityGridAsync(variantBody ?? "", targetDur);
+                    FillContinuityGrid(variantBody ?? "", targetDur);
 
                     //遅延（PROGRAM-DATE-TIME）
                     latencySec = ComputeLatencySecFromPdt(variantBody);
